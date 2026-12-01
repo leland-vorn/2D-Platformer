@@ -10,7 +10,7 @@
 </head>
 <body>
   <h1>My Platformer</h1>
-  <p>Arrow keys or A / D to move. Up, W or Space to jump. S or Down to drop faster. E to enter the castle. R to restart.</p>
+  <p>Arrow keys or A / D to move. Up, W or Space to jump. S or Down to drop faster (and drop through platforms in the castle). E to enter the castle. R to restart.</p>
   <div id="root"></div>
 
   <script type="text/babel">
@@ -55,7 +55,7 @@
     const CASTLE_RANGE = 40;
 
     const BOSS_PLATFORMS = [
-      { x: 0, y: 410, width: 800, height: 40 },
+      { x: 0, y: 410, width: 800, height: 40, floor: true },
       { x: 40, y: 330, width: 140, height: 20 },
       { x: 250, y: 330, width: 100, height: 20 },
       { x: 130, y: 250, width: 120, height: 20 },
@@ -75,6 +75,7 @@
     const FIRE_X = BOSS.x + BOSS.width / 2;
     const FIRE_Y = BOSS.y + BOSS.height * 0.6;
     const SHAPES = ["circle", "square", "triangle", "diamond"];
+    const TURN_RATE = 0.03;
 
     function Game() {
       const [ball, setBall] = useState({ x: START_X, y: START_Y });
@@ -86,7 +87,14 @@
         timeLeft: BOSS_FIGHT_TIME,
         projectiles: [],
       });
-      const ballRef = useRef({ x: START_X, y: START_Y, speedY: 0, onGround: false });
+      const ballRef = useRef({
+        x: START_X,
+        y: START_Y,
+        speedY: 0,
+        onGround: false,
+        standingOn: null,
+        dropThrough: null,
+      });
       const keysRef = useRef({});
       const hasWonRef = useRef(false);
       const winTimerRef = useRef(null);
@@ -107,6 +115,8 @@
           b.y = y;
           b.speedY = 0;
           b.onGround = false;
+          b.standingOn = null;
+          b.dropThrough = null;
         }
 
         function startLevel() {
@@ -128,14 +138,6 @@
           boss.timeLeft = BOSS_FIGHT_TIME;
           boss.volleyTimer = 1000;
           boss.projectiles = [];
-        }
-
-        function restart() {
-          if (roomRef.current === "boss") {
-            startBossFight();
-          } else {
-            startLevel();
-          }
         }
 
         function isNearCastle() {
@@ -160,6 +162,8 @@
               y: FIRE_Y,
               speedX: Math.cos(angle) * speed,
               speedY: Math.sin(angle) * speed,
+              speed: speed,
+              tracking: true,
               size: 12 + Math.random() * 30,
               shape: SHAPES[Math.floor(Math.random() * SHAPES.length)],
             });
@@ -177,7 +181,7 @@
             return;
           }
           if (key === "r") {
-            restart();
+            startLevel();
           }
           if (key === "e" && roomRef.current === "level" && isNearCastle()) {
             startBossFight();
@@ -221,6 +225,11 @@
             b.onGround = false;
           }
 
+          if (inBossRoom && down && b.onGround && b.standingOn && !b.standingOn.floor) {
+            b.dropThrough = b.standingOn;
+            b.onGround = false;
+          }
+
           b.speedY += GRAVITY * dt;
           if (down && !b.onGround) {
             b.speedY += FAST_FALL * dt;
@@ -233,12 +242,17 @@
 
           const platforms = inBossRoom ? BOSS_PLATFORMS : PLATFORMS;
           for (const p of platforms) {
+            if (p === b.dropThrough) {
+              continue;
+            }
             const overlapsSideways = b.x + BALL_SIZE > p.x && b.x < p.x + p.width;
             const crossedTop = oldBottom <= p.y && newBottom >= p.y;
             if (overlapsSideways && crossedTop && b.speedY >= 0) {
               b.y = p.y - BALL_SIZE;
               b.speedY = 0;
               b.onGround = true;
+              b.standingOn = p;
+              b.dropThrough = null;
 
               if (p.final && !hasWonRef.current) {
                 hasWonRef.current = true;
@@ -253,7 +267,7 @@
           }
 
           if (b.y > GAME_HEIGHT + 200) {
-            restart();
+            startLevel();
           }
 
           if (inBossRoom) {
@@ -271,7 +285,22 @@
               }
             }
 
+            const ballCenterX = b.x + BALL_SIZE / 2;
+            const ballCenterY = b.y + BALL_SIZE / 2;
+
             for (const p of boss.projectiles) {
+              if (p.tracking && p.x < ballCenterX) {
+                p.tracking = false;
+              }
+              if (p.tracking) {
+                const toBallX = ballCenterX - p.x;
+                const toBallY = ballCenterY - p.y;
+                const distanceToBall = Math.hypot(toBallX, toBallY);
+                const wantedSpeedX = (toBallX / distanceToBall) * p.speed;
+                const wantedSpeedY = (toBallY / distanceToBall) * p.speed;
+                p.speedX += (wantedSpeedX - p.speedX) * TURN_RATE * dt;
+                p.speedY += (wantedSpeedY - p.speedY) * TURN_RATE * dt;
+              }
               p.x += p.speedX * dt;
               p.y += p.speedY * dt;
             }
@@ -280,13 +309,10 @@
               (p) => p.x > -50 && p.x < GAME_WIDTH + 50 && p.y > -50 && p.y < GAME_HEIGHT + 50
             );
 
-            const ballCenterX = b.x + BALL_SIZE / 2;
-            const ballCenterY = b.y + BALL_SIZE / 2;
             for (const p of boss.projectiles) {
               const distance = Math.hypot(p.x - ballCenterX, p.y - ballCenterY);
               if (distance < p.size / 2 + BALL_SIZE / 2 - 4) {
-                placeBall(BOSS_START_X, BOSS_START_Y);
-                boss.projectiles = [];
+                startBossFight();
                 break;
               }
             }
@@ -373,7 +399,7 @@
             ))}
 
             <div
-              className={inBossRoom ? "ball white" : "ball"}
+              className="ball"
               style={{ left: ball.x, top: ball.y, width: BALL_SIZE, height: BALL_SIZE }}
             />
           </div>
