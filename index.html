@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>My Platformer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+</head>
+<body>
+  <h1>My Platformer</h1>
+  <p>Arrow keys or A / D to move. Up, W or Space to jump. S or Down to drop faster. R to restart.</p>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const GAME_WIDTH = 800;
+    const GAME_HEIGHT = 450;
+    const BALL_SIZE = 40;
+    const MOVE_SPEED = 5;
+    const JUMP_POWER = 14;
+    const GRAVITY = 0.6;
+    const FAST_FALL = 0.6;
+    const START_X = 50;
+    const START_Y = 300;
+    const FRAME_TIME = 1000 / 60;
+
+    const PLATFORMS = [
+      { x: 0, y: 410, width: 500, height: 40 },
+      { x: 600, y: 350, width: 200, height: 20 },
+      { x: 900, y: 280, width: 150, height: 20 },
+      { x: 1150, y: 380, width: 400, height: 40 },
+      { x: 1650, y: 300, width: 200, height: 20 },
+      { x: 1950, y: 240, width: 80, height: 20 },
+      { x: 2130, y: 320, width: 60, height: 20 },
+      { x: 2290, y: 380, width: 300, height: 40 },
+      { x: 2690, y: 300, width: 120, height: 20 },
+      { x: 2900, y: 220, width: 90, height: 20 },
+      { x: 3090, y: 300, width: 250, height: 20 },
+      { x: 3440, y: 360, width: 140, height: 20 },
+      { x: 3640, y: 400, width: 1200, height: 50, final: true },
+    ];
+
+    const LAST_PLATFORM = PLATFORMS[PLATFORMS.length - 1];
+    const WORLD_WIDTH = LAST_PLATFORM.x + LAST_PLATFORM.width;
+
+    function Game() {
+      const [ball, setBall] = useState({ x: START_X, y: START_Y });
+      const [showWin, setShowWin] = useState(false);
+      const ballRef = useRef({ x: START_X, y: START_Y, speedY: 0, onGround: false });
+      const keysRef = useRef({});
+      const hasWonRef = useRef(false);
+      const winTimerRef = useRef(null);
+
+      useEffect(() => {
+        function restart() {
+          const b = ballRef.current;
+          b.x = START_X;
+          b.y = START_Y;
+          b.speedY = 0;
+          b.onGround = false;
+          hasWonRef.current = false;
+          clearTimeout(winTimerRef.current);
+          setShowWin(false);
+        }
+
+        function handleKeyDown(event) {
+          const key = event.key.toLowerCase();
+          keysRef.current[key] = true;
+          if (key.startsWith("arrow") || key === " ") {
+            event.preventDefault();
+          }
+          if (key === "r") {
+            restart();
+          }
+        }
+        function handleKeyUp(event) {
+          keysRef.current[event.key.toLowerCase()] = false;
+        }
+        window.addEventListener("keydown", handleKeyDown);
+        window.addEventListener("keyup", handleKeyUp);
+
+        let animationId;
+        let lastTime = performance.now();
+
+        function gameLoop(time) {
+          const dt = Math.min(Math.max((time - lastTime) / FRAME_TIME, 0), 3);
+          lastTime = time;
+
+          const b = ballRef.current;
+          const keys = keysRef.current;
+
+          const left = keys["arrowleft"] || keys["a"];
+          const right = keys["arrowright"] || keys["d"];
+          const jump = keys["arrowup"] || keys["w"] || keys[" "];
+          const down = keys["arrowdown"] || keys["s"];
+
+          if (left) b.x -= MOVE_SPEED * dt;
+          if (right) b.x += MOVE_SPEED * dt;
+          b.x = Math.min(Math.max(b.x, 0), WORLD_WIDTH - BALL_SIZE);
+
+          if (jump && b.onGround) {
+            b.speedY = -JUMP_POWER;
+            b.onGround = false;
+          }
+
+          b.speedY += GRAVITY * dt;
+          if (down && !b.onGround) {
+            b.speedY += FAST_FALL * dt;
+          }
+
+          const oldBottom = b.y + BALL_SIZE;
+          b.y += b.speedY * dt;
+          const newBottom = b.y + BALL_SIZE;
+          b.onGround = false;
+
+          for (const p of PLATFORMS) {
+            const overlapsSideways = b.x + BALL_SIZE > p.x && b.x < p.x + p.width;
+            const crossedTop = oldBottom <= p.y && newBottom >= p.y;
+            if (overlapsSideways && crossedTop && b.speedY >= 0) {
+              b.y = p.y - BALL_SIZE;
+              b.speedY = 0;
+              b.onGround = true;
+
+              if (p.final && !hasWonRef.current) {
+                hasWonRef.current = true;
+                setShowWin(true);
+                winTimerRef.current = setTimeout(() => setShowWin(false), 2000);
+              }
+            }
+          }
+
+          if (b.y > GAME_HEIGHT + 200) {
+            restart();
+          }
+
+          setBall({ x: b.x, y: b.y });
+          animationId = requestAnimationFrame(gameLoop);
+        }
+
+        animationId = requestAnimationFrame(gameLoop);
+
+        return () => {
+          cancelAnimationFrame(animationId);
+          clearTimeout(winTimerRef.current);
+          window.removeEventListener("keydown", handleKeyDown);
+          window.removeEventListener("keyup", handleKeyUp);
+        };
+      }, []);
+
+      const cameraX = Math.min(
+        Math.max(0, ball.x - GAME_WIDTH / 2),
+        WORLD_WIDTH - GAME_WIDTH
+      );
+
+      return (
+        <div className="game" style={{ width: GAME_WIDTH, height: GAME_HEIGHT }}>
+          <div className="world" style={{ transform: `translateX(${-cameraX}px)` }}>
+            {PLATFORMS.map((p, index) => (
+              <div
+                key={index}
+                className={p.final ? "platform final" : "platform"}
+                style={{ left: p.x, top: p.y, width: p.width, height: p.height }}
+              />
+            ))}
+            <div
+              className="ball"
+              style={{ left: ball.x, top: ball.y, width: BALL_SIZE, height: BALL_SIZE }}
+            />
+          </div>
+          {showWin && (
+            <div className="win-screen">Congratulations, you made it to the end</div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<Game />);
+  </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+body {
+  margin: 0;
+  background-color: #222;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Arial, sans-serif;
+  color: white;
+}
+
+.game {
+  position: relative;
+  overflow: hidden;
+  background-color: #87ceeb;
+  border: 4px solid white;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.platform {
+  position: absolute;
+  background-color: #3a9d23;
+}
+
+.platform.final {
+  background-color: navy;
+}
+
+.win-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.7);
+  font-size: 32px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.ball {
+  position: absolute;
+  background-color: blue;
+  border-radius: 50%;
+}
