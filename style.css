@@ -44,6 +44,80 @@ body {
 
 .ball {
   position: absolute;
-  background-color: blue;
+  background-color: white;
   border-radius: 50%;
+}
+
+.castle {
+  position: absolute;
+  background-color: grey;
+}
+
+.prompt {
+  position: absolute;
+  transform: translateX(-50%);
+  background-color: white;
+  color: black;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.game.boss-room {
+  background-color: #1e1e2e;
+}
+
+.boss-room .platform {
+  background-color: #0b5d1e;
+}
+
+.boss {
+  position: absolute;
+  background-color: red;
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+.projectile {
+  position: absolute;
+  background-color: hotpink;
+}
+
+.projectile.circle {
+  border-radius: 50%;
+}
+
+.projectile.triangle {
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+.projectile.diamond {
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+}
+
+.lives {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 22px;
+  font-weight: bold;
+  color: hotpink;
+}
+
+.ball.blink {
+  animation: blink 0.2s infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.timer {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 22px;
+  font-weight: bold;
 }
